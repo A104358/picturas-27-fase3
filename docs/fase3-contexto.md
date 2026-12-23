@@ -1,0 +1,126 @@
+# Fase 3 — contexto e ponto de situação
+
+Ficheiro de passagem de contexto para quem retoma o trabalho (pessoa ou agente de IA).
+Lê-se primeiro; ao parar, atualiza-se a secção 6 e acrescenta-se uma entrada à secção 7.
+
+## 1. Enquadramento
+
+- **Fase 3 — Integração de novas funcionalidades no PictuRAS.** Facultativa, **individual**,
+  5 valores. Diretrizes: *Diretrizes Fase 3, versão 1, 21/12/2026* (PDF no Blackboard).
+- **Entrega:** 8 de janeiro de 2027. **Defesas individuais:** 11–15 de janeiro de 2027.
+- **Objetivo:** integrar **três funcionalidades novas**, escolhidas das entregas da Fase 1 de
+  outras equipas, de forma *production-ready* (robusta, não só o caso típico). O trabalho fecha o
+  ciclo *funcionalidade de origem → requisito revisto → componente → teste → produção*.
+- **Commit de partida (repositório oficial):** `052310226c51fa57a17101c7bd1ad795674aac95`
+  (`0523102`), confirmado como `HEAD` do `main` de `picturas-um/picturas-27` a 23/12/2026.
+  É o mesmo commit de base da Fase 2.
+- **Repositórios:** `origin` = `A104358/picturas-27-fase3` (privado, individual);
+  `upstream` = `picturas-um/picturas-27` (só leitura). Nada se sincroniza sozinho: novidades do
+  oficial só com `git fetch upstream` + `git merge upstream/main` (registar no relatório).
+- **Não se parte do trabalho da Fase 2** (`fase2-refactor`, com mTLS/PKI): a base é o
+  repositório oficial.
+
+## 2. Regras das diretrizes (resumo)
+
+- **Integração, não cópia.** O código e a especificação de origem aproveitam-se, mas a
+  funcionalidade final segue a arquitetura e as convenções atuais (`AGENTS.md`): ferramentas
+  polimórficas (imagem e vídeo sempre que possível), worker de vídeo próprio, regras de ordem do
+  pipeline (e.g., extração de fotogramas sempre no fim), armazenamento atual. Identificar o que foi
+  reaproveitado, adaptado ou reescrito e **creditar a equipa de origem** (`AUTHORS.md`).
+- **Production-ready:** validação de entradas, erros e falhas parciais, limites e quotas por
+  perfil, ficheiros grandes ou inválidos, configuração sem segredos no código, documentação
+  atualizada.
+- **Coerência:** cada funcionalidade funciona no pipeline e no lote, com regras claras de tipos de
+  media e combinações; **sem regressões** em imagem e vídeo.
+- **Complexidade adequada:** operações triviais ou de suporte não contam; uma funcionalidade que só
+  estenda ligeiramente uma existente também não.
+- **IA documentada e validada:** ferramentas, skills, tarefas, validação e evidência (commits),
+  no relatório e no código. Na defesa é preciso explicar **qualquer** parte do código.
+
+Por funcionalidade: (1) revisão da especificação (só o delta face à origem, com RNF verificáveis);
+(2) decisões arquiteturais e integração; (3) implementação assistida por IA; (4) testes
+automáticos (unitários, integração, e2e quando fizer sentido; erros e limites; regressão);
+(5) preparação para produção (variáveis de ambiente, recursos, health checks, compose, logs,
+`README.md`, `AGENTS.md`).
+
+### Relatório (curto, centrado no delta)
+
+Capa (nome, número, commit de partida, versão entregue); 1 Introdução; 2 Funcionalidades
+escolhidas (tabela: funcionalidade, equipa/UC de origem, reaproveitado/adaptado/reescrito, estado);
+3 Requisitos; 4 Arquitetura e integração (vista de componentes, DA-nn, diagrama de sequência,
+regras de pipeline/lote); 5 Preparação para produção; 6 Implementação assistida por IA; 7 Testes e
+rastreabilidade (matriz requisito → componente → teste → resultado); 8 Conclusão; Anexos
+(execução da solução e dos testes).
+
+**IDs:** `PLx-Gy/UC-VID-nnn` (origem), `UC-F3-nn` (caso de uso revisto), `REQ-F3-{FUNC}-nnn`
+(requisito; IDs nunca se reutilizam), `DA-nn`, `TST-{FUNC}-nn`.
+
+### Entregáveis
+
+`doc-integracao.pdf`; `src-doc-integracao.zip` (fonte do relatório, e.g., Typst);
+`solucao-integracao.zip` (repositório com `.git`, sem `node_modules` nem artefactos gerados);
+evidências de IA (e.g., `.claude/skills/<skill>/SKILL.md`, instruções, prompts relevantes);
+instruções de execução (anexo e/ou README).
+
+## 3. Material de origem (Fase 1)
+
+- **Zip:** `C:\Users\Utilizador\Downloads\picturas-27-fase1.zip` (≈210 MB, 22 equipas). Contém
+  `catalogo.csv`, `_partilhado/yolov5su.pt` e, por equipa, `doc-ext-requisitos.pdf` (relatório),
+  `solucao-ext-mvp/` (código, sem `.git`) e `alteracoes-face-base.md`.
+- **Não redistribuir nem publicar** (pedido do README do zip). Não copiar o zip nem os relatórios
+  para este repositório; referenciar.
+- As soluções foram feitas sobre a base `781a63e` (a maioria) ou `f3cad52`, não sobre a atual.
+- O estado de implementação de cada caso de uso confirma-se no relatório da equipa
+  (cap. 3.1 e 7.3) e no código.
+
+## 4. Funcionalidades candidatas (triagem de 23/12/2026)
+
+Triagem feita só pelas listas `alteracoes-face-base.md` e pelo código; **os relatórios ainda não
+foram lidos**.
+
+| Funcionalidade | Origem | Código encontrado |
+|---|---|---|
+| Tratamento de cor com LUTs | **PL3-G7/UC-VID-005**; PL1-G7/UC-VID-002 | PL3-G7: `Tools/video/cube.py` (leitura `.cube`) e `color()` com `lut3d` em `Tools/video/operations.py`. PL1-G7: sem código de LUT visível |
+| Sobrepor texto | **PL3-G7/UC-VID-004** | PL3-G7: `text()` em `operations.py` (blocos com tempo/cor/posição, via ASS/libass) |
+| Anonimizar rostos | **PL2-G5/UC-VID-004**; PL2-G6/UC-VID-003 | PL2-G5: `Tools/blur_faces/` (YuNet ONNX, `blur_faces_rules.py`, testes Python e `projects/test/blurFaces.test.js`). PL2-G6: `Tools/privacy_blur/privacy_blur.py`, sem testes |
+| Gerir o áudio (alternativa) | PL3-G5/UC-VID-007 | `Tools/video_audio/`, validação/erros e testes de contrato; só vídeo |
+| Pan & crop (alternativa) | PL3-G7/UC-VID-002 | `crop()` com keyframes interpolados |
+| Transição (não recomendada) | PL1-G7/UC-VID-003 | `xfade` simples num `videoService` à parte |
+
+**Escolha proposta:** LUTs + texto + anonimização de rostos.
+
+- As três são **polimórficas** (imagem e vídeo) e funcionam fotograma a fotograma, como o worker
+  de vídeo atual (um decode, efeitos PIL, um encode).
+- Encaixam sem partir a arquitetura: `PIL.ImageFilter.Color3DLUT` serve a ferramenta de imagem e
+  `Tools/video/effects.py`; o texto faz-se com `ImageDraw` nos dois; os rostos usam o detetor
+  YuNet (OpenCV) por fotograma ou por imagem.
+- A PL3-G7 implementou com filtros do ffmpeg noutra arquitetura: há que adaptar, não copiar.
+- A anonimização dá complexidade; texto e LUTs equilibram o risco.
+- Evitar: concatenar/transições (exigem várias entradas e partem o modelo de pipeline por media),
+  marca de água em vídeo e conversões simples (extensões ligeiras do existente).
+
+## 5. Plano e calendário
+
+| Datas | Trabalho |
+|---|---|
+| até 26/12 | Ler os relatórios da PL3-G7 e da PL2-G5 (cap. 3.1, 7.3 e casos de uso); confirmar a escolha |
+| 27/12 – 3/1 | Uma funcionalidade de cada vez (~2–3 dias cada): especificação revista, DA, implementação, testes |
+| 4/1 – 6/1 | Preparação para produção e regressão de imagem e vídeo |
+| 6/1 – 8/1 | Relatório e entregáveis |
+
+## 6. Ponto atual (atualizar ao parar)
+
+| Campo | Valor |
+|---|---|
+| Estado | Repositório criado a partir de `0523102`; nada implementado |
+| Próximo passo | Ler os relatórios da PL3-G7 e da PL2-G5 e confirmar as três funcionalidades |
+| Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado |
+| Atualizado em | 2026-12-23 |
+
+## 7. Diário (só se acrescenta)
+
+### 2026-12-23 — preparação
+- Lidas as diretrizes da Fase 3 e o README/catálogo do zip da Fase 1.
+- Triagem das funcionalidades candidatas (secção 4).
+- Criado `A104358/picturas-27-fase3` a partir do oficial (`0523102`), com `upstream` para o oficial.
+- Ferramenta de IA: Claude Code (app desktop), numa sessão iniciada no repositório da Fase 2.
