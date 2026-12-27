@@ -84,6 +84,21 @@ export interface ExtractFramesParams {
   format: "png" | "jpeg";
 }
 
+export type ColorLook =
+  | "none"
+  | "sepia"
+  | "bw"
+  | "high_contrast"
+  | "cinematic"
+  | "custom";
+
+export interface ColorGradeToolParams {
+  look: ColorLook;
+  intensity: number; // 0 - 100, strength of the look
+  gamma: number; // 0.1 - 3 (1 = unchanged)
+  lutId?: string; // only with the custom look
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -97,6 +112,7 @@ export type ToolParams =
   | SpeedToolParams
   | ExpandAiParams
   | ExtractFramesParams
+  | ColorGradeToolParams
   | object;
 
 export type ToolNames =
@@ -121,4 +137,5 @@ export type ToolNames =
   | "speed"
   | "subtitles"
   | "extract_frames"
+  | "color_grade"
   | "project";

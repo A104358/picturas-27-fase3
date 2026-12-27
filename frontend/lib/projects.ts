@@ -25,6 +25,13 @@ export interface Project {
   version: number;
 }
 
+// Custom colour LUT (.cube) of a project
+export interface ProjectLut {
+  _id: string;
+  name: string;
+  size: number;
+}
+
 export interface SingleProject {
   _id: string;
   user_id: string;
@@ -32,7 +39,7 @@ export interface SingleProject {
   tools: ProjectToolResponse[];
   imgs: ProjectImage[];
   version: number;
-
+  luts?: ProjectLut[];
 }
 export interface VideoInfo {
   duration: number;
@@ -230,6 +237,7 @@ export const fetchProject = async (
     imgs: response.data.imgs,
     tools: response.data.tools,
     version: response.data.version,
+    luts: response.data.luts ?? [],
   } as SingleProject;
 };
 
@@ -487,6 +495,52 @@ export const addProjectImages = async ({
   }
     return lastVersion;
 
+};
+
+interface LutRequest {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  projectVersion: number;
+}
+
+export const addProjectLut = async ({
+  uid, pid, token, ownerId, shareId, projectVersion, file,
+}: LutRequest & { file: File }) => {
+  const formData = new FormData();
+  formData.append("lut", file);
+
+  const response = await api.post<ProjectLut>(
+    `/projects/${uid}/${pid}/lut${buildQuery({ ownerId, shareId })}`,
+    formData,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data",
+        "X-Project-Version": String(projectVersion),
+      },
+    },
+  );
+
+  return { lut: response.data, version: response.headers?.["x-project-version"] };
+};
+
+export const deleteProjectLut = async ({
+  uid, pid, token, ownerId, shareId, projectVersion, lutId,
+}: LutRequest & { lutId: string }) => {
+  const response = await api.delete(
+    `/projects/${uid}/${pid}/lut/${lutId}${buildQuery({ ownerId, shareId })}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Project-Version": String(projectVersion),
+      },
+    },
+  );
+
+  return response.headers?.["x-project-version"];
 };
 
 export const deleteProjectImages = async ({

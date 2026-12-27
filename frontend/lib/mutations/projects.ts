@@ -2,9 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   addProject,
   addProjectImages,
+  addProjectLut,
   addProjectTool,
   deleteProject,
   deleteProjectImages,
+  deleteProjectLut,
   deleteProjectTool,
   downloadProjectImages,
   downloadProjectImage,
@@ -147,6 +149,34 @@ export const useAddProjectImages = (uid: string, pid: string, token: string, own
       qc.invalidateQueries({ queryKey: ["projectImages", uid, pid, token, ownerId, shareId], refetchType: "all" });
     },
   });
+};
+
+export const useProjectLuts = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  const qc = useQueryClient();
+  const projectKey = ["project", uid, pid, token, ownerId, shareId];
+  const target = { uid, pid, token, ownerId, shareId };
+  const refresh = (version?: string) => {
+    bumpProjectVersion(qc, projectKey, version);
+    qc.invalidateQueries({ queryKey: projectKey, refetchType: "all" });
+  };
+
+  const add = useMutation({
+    mutationFn: (args: { file: File; projectVersion: number }) =>
+      addProjectLut({ ...target, ...args }),
+    onSuccess: ({ version }) => refresh(version),
+  });
+  const remove = useMutation({
+    mutationFn: (args: { lutId: string; projectVersion: number }) =>
+      deleteProjectLut({ ...target, ...args }),
+    onSuccess: refresh,
+  });
+  return { add, remove };
 };
 
 export const useDeleteProjectImages = (
