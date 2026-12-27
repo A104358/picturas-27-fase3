@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { HoverCard, HoverCardTrigger } from "./ui/hover-card";
 import { HoverCardContent } from "@radix-ui/react-hover-card";
 import ImagePreview from "./image-preview";
-import { extractZipImages } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { getDroppedMedia } from "@/lib/utils";
 
 export default function ImageSubmissionArea({
   receivedFiles = [],
@@ -21,27 +22,17 @@ export default function ImageSubmissionArea({
   onFilesChange?: (files: File[]) => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
+  const { toast } = useToast();
 
   const handleDrop = async (acceptedFiles: File[]) => {
-    const compatibleFileTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/jpg",
-      "application/zip",
-      "video/mp4",
-      "video/quicktime",
-      "video/webm",
-    ];
-
-    // Extract images from zip files and filter out incompatible files
-    const compatibleFiles: File[] = [];
-    for (const file of acceptedFiles) {
-      if (file.type === "application/zip") {
-        const extractedFiles = await extractZipImages(file);
-        compatibleFiles.push(...extractedFiles);
-      } else if (compatibleFileTypes.includes(file.type)) {
-        compatibleFiles.push(file);
-      }
+    const compatibleFiles = await getDroppedMedia(acceptedFiles);
+    if (acceptedFiles.length > 0 && compatibleFiles.length === 0) {
+      toast({
+        title: "Nothing to import",
+        description: "No supported images or videos were found.",
+        variant: "destructive",
+      });
+      return;
     }
 
     // Handle duplicate names

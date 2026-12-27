@@ -6,19 +6,47 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const extractZipImages = async (zipFile: File): Promise<File[]> => {
-  const jszip = new JSZip();
-  const zipContent = await jszip.loadAsync(zipFile);
-  const imageFiles: File[] = [];
+const MEDIA_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
 
-  for (const [filename, fileData] of Object.entries(zipContent.files)) {
-    if (!fileData.dir && /\.(png|jpe?g)$/i.test(filename)) {
-      const fileBlob = await fileData.async("blob");
-      imageFiles.push(new File([fileBlob], filename, { type: fileBlob.type }));
-    }
+const extensionOf = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
+
+const extractZipMedia = async (zipFile: File): Promise<File[]> => {
+  const zipContent = await new JSZip().loadAsync(zipFile);
+  const mediaFiles: File[] = [];
+
+  for (const [path, fileData] of Object.entries(zipContent.files)) {
+    const name = path.split("/").pop() ?? "";
+    const type = MEDIA_TYPES[extensionOf(name)];
+    // Names starting with a dot are hidden files, e.g. the "._" ones macOS adds
+    if (fileData.dir || !type || name.startsWith(".")) continue;
+    mediaFiles.push(new File([await fileData.async("blob")], name, { type }));
   }
 
-  return imageFiles;
+  return mediaFiles;
+};
+
+// The images and videos among the dropped files, including those inside .zip
+// files. Goes by extension: the type the browser reports depends on the system
+// (on Windows a .zip is "application/x-zip-compressed").
+export const getDroppedMedia = async (files: File[]): Promise<File[]> => {
+  const media: File[] = [];
+  for (const file of files) {
+    const extension = extensionOf(file.name);
+    if (extension === "zip") {
+      // An unreadable zip adds nothing
+      media.push(...(await extractZipMedia(file).catch(() => [])));
+    } else if (extension in MEDIA_TYPES) {
+      media.push(file);
+    }
+  }
+  return media;
 };
 
 export const createBlobUrlFromFile = async (file: File) => {

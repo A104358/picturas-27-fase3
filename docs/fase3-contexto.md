@@ -147,3 +147,9 @@ foram lidos**.
   seleção perdia-se ao recarregar o projeto.
 - **Por fazer:** construir as imagens Docker do projeto. Na sessão cloud o repositório Debian está bloqueado,
   por isso os serviços correram com o código montado em contentores genéricos.
+
+### 2026-12-27 — teste no computador do autor
+- As imagens Docker necessárias à cor construíram e arrancaram no Windows; a pré-visualização em sépia está correta.
+- Dois defeitos da base na importação de `.zip`, corrigidos no frontend: no Windows o ficheiro era ignorado
+  sem aviso (tipo MIME `application/x-zip-compressed`), e os vídeos dentro do zip eram descartados.
+  Passa a contar a extensão e há um aviso quando não há nada para importar. Verificado num navegador.
