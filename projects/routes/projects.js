@@ -63,14 +63,26 @@ const {
   videoPipeline,
   unsupportedVideoTools,
   videoOps,
-  validateFrameExtraction,
+  validatePipeline,
   insertPipelineTool,
 } = require("../utils/video");
 const { persistFrameResults } = require("../utils/frameResults");
 const { dispatchProcessBatch } = require("../utils/processBatch");
+const {
+  LUT_MAX_BYTES,
+  parseCube,
+  refuseLut,
+  findLut,
+  lutInUse,
+  publicLuts,
+  lutUri,
+  workerParams,
+  ensureLutFiles,
+} = require("../utils/colorGrade");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
+const uploadLut = multer({ storage: storage, limits: { fileSize: LUT_MAX_BYTES, files: 1 } }).single("lut");
 
 const key = fs.readFileSync(__dirname + "/../certs/selfsigned.key");
 const cert = fs.readFileSync(__dirname + "/../certs/selfsigned.crt");
@@ -490,7 +502,7 @@ if (/preview/.test(msg_id) && isLast) {
       const tool = imgTools[next_pos];
 
       const tool_name = tool.procedure;
-      const params = tool.params;
+      const params = workerParams(tool, project);
 
       const read_img = type == "text" ? prev_process_input_img : output_file_uri;
       const output_img = type == "text" ? prev_process_output_img : output_file_uri;
@@ -540,6 +552,17 @@ if (/preview/.test(msg_id) && isLast) {
   });
 }
 
+// Puts the LUTs of the pipeline where the workers can read them
+function prepareLuts(project) {
+  return ensureLutFiles(project, {
+    root: path.join(__dirname, ".."),
+    download: async (key) => {
+      const { data } = await get_image_internal_url(project.user_id, project._id, "src", key);
+      return (await axios.get(data.url, { responseType: "arraybuffer" })).data;
+    },
+  });
+}
+
 async function deleteProjectAndResources(userId, projectId) {
   const project = await Project.getOne(userId, projectId);
 
@@ -548,6 +571,10 @@ async function deleteProjectAndResources(userId, projectId) {
   for (let img of previous_img) {
     await delete_image(userId, projectId, "src", img.og_img_key);
     project["imgs"].remove(img);
+  }
+
+  for (const lut of project.luts || []) {
+    await delete_image(userId, projectId, "src", lut.key);
   }
 
   // apagar resultados
@@ -703,6 +730,7 @@ router.get("/share/:shareId/project", requireAuth,async (req, res) => {
       user_id: project.user_id,
       name: project.name,
       tools: project.tools,
+      luts: publicLuts(project),
       imgs: [],
       permission: link.permission,
       version: project.version, 
@@ -873,6 +901,7 @@ router.get("/:user/:project", checkSharePermission, async (req, res, next) => {
         _id: project._id,
         name: project.name,
         tools: project.tools,
+        luts: publicLuts(project),
         imgs: [],
         version: project.version,
       };
@@ -1089,7 +1118,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         return res.status(400).jsonp("No tools selected");
       }
 
-      const pipelineError = validateFrameExtraction(project.tools);
+      const pipelineError = validatePipeline(project.tools, project);
       if (pipelineError) return res.status(400).jsonp(pipelineError);
 
       const previewImg = project.imgs.filter((i) => i._id == req.params.img)[0];
@@ -1107,6 +1136,8 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
         }
       }
 
+      await prepareLuts(project);
+
       // video: the whole pipeline goes in one message to the video worker,
       // which only processes the initial excerpt
       const tool = previewIsVideo ? { procedure: "video" } : imageTools(project)[0];
@@ -1121,7 +1152,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
             preview: true,
             progress: { user: runnerUserId, projectId: req.params.project, imgId: req.params.img },
           }
-        : tool.params;
+        : workerParams(tool, project);
 
       const source_path = `/../images/users/${ownerId}/projects/${req.params.project}/src`;
       const result_path = `/../images/users/${ownerId}/projects/${req.params.project}/preview`;
@@ -1393,6 +1424,127 @@ router.post(
   addProjectMedia("video")
 );
 
+// Add a custom colour LUT (.cube) to a project. Premium only.
+router.post(
+  "/:user/:project/lut",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  (req, res, next) =>
+    uploadLut(req, res, (err) => {
+      if (!err) return next();
+      if (err.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).jsonp(`The LUT file exceeds ${LUT_MAX_BYTES / 1048576} MB`);
+      }
+      return res.status(400).jsonp("Invalid LUT upload");
+    }),
+  async (req, res) => {
+    const { user, project: projectId } = req.params;
+    let key = null;
+    try {
+      const { data } = await axios.get(users_ms + `${getCallerId(req)}/type`, { httpsAgent });
+      const project = await Project.getOne(user, projectId);
+      const refused = refuseLut({ userType: data.type, project, file: req.file });
+      if (refused) return res.status(refused.status).jsonp(refused.message);
+
+      const { size, error } = parseCube(req.file.buffer);
+      if (error) return res.status(400).jsonp(`Invalid LUT file: ${error}`);
+
+      const form = new FormData();
+      form.append("file", req.file.buffer, { filename: "lut.cube", contentType: "application/cube" });
+      const stored = await post_image(user, projectId, "src", form);
+      key = stored.data.data.imageKey.split("/").pop();
+
+      project.luts.push({ name: path.basename(req.file.originalname).slice(0, 100), size, key });
+      const updated = await Project.updateIfVersion(user, projectId, project, req.expectedVersion);
+      if (!updated) {
+        await delete_image(user, projectId, "src", key).catch(() => {});
+        const fresh = await Project.getOne(user, projectId);
+        return res.status(409).jsonp({
+          message: "Project version conflict",
+          serverVersion: fresh?.version ?? null,
+        });
+      }
+
+      const lut = publicLuts(updated).pop();
+      res.set("X-Project-Version", String(updated.version));
+      send_msg_project_op({
+        projectId,
+        ownerId: user,
+        op: {
+          opId: req.headers["x-op-id"] || null,
+          type: "LUT_ADDED",
+          actorId: getCallerId(req),
+          baseVersion: req.expectedVersion,
+          newVersion: updated.version,
+          payload: { lut },
+        },
+      });
+      return res.status(201).jsonp(lut);
+    } catch (error) {
+      console.error("Error adding LUT:", error.message);
+      if (key) await delete_image(user, projectId, "src", key).catch(() => {});
+      return res.status(500).jsonp("Error storing the LUT");
+    }
+  }
+);
+
+// Remove a custom colour LUT that no tool uses
+router.delete(
+  "/:user/:project/lut/:lut",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  async (req, res) => {
+    const { user, project: projectId, lut: lutId } = req.params;
+    try {
+      const project = await Project.getOne(user, projectId);
+      const lut = findLut(project, lutId);
+      if (!lut) return res.status(404).jsonp("LUT not found");
+      if (lutInUse(project, lutId)) {
+        return res.status(400).jsonp("This LUT is used by the pipeline. Remove the colour grade first.");
+      }
+
+      const { key } = lut;
+      project.luts.pull(lutId);
+      const updated = await Project.updateIfVersion(user, projectId, project, req.expectedVersion);
+      if (!updated) {
+        const fresh = await Project.getOne(user, projectId);
+        return res.status(409).jsonp({
+          message: "Project version conflict",
+          serverVersion: fresh?.version ?? null,
+        });
+      }
+
+      // The project no longer refers to the file: a failure here only leaves it orphaned
+      await delete_image(user, projectId, "src", key).catch((e) =>
+        console.error("Error deleting LUT file:", e.message)
+      );
+      fs.rmSync(path.join(__dirname, "..", lutUri(project, lutId)), { force: true });
+
+      res.set("X-Project-Version", String(updated.version));
+      send_msg_project_op({
+        projectId,
+        ownerId: user,
+        op: {
+          opId: req.headers["x-op-id"] || null,
+          type: "LUT_REMOVED",
+          actorId: getCallerId(req),
+          baseVersion: req.expectedVersion,
+          newVersion: updated.version,
+          payload: { lutId },
+        },
+      });
+      return res.sendStatus(204);
+    } catch (error) {
+      console.error("Error removing LUT:", error.message);
+      return res.status(500).jsonp("Error removing the LUT");
+    }
+  }
+);
+
 // Add new tool to a project
 router.post("/:user/:project/tool", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res, next) => {
   // Reject posts to tools that don't fullfil the requirements
@@ -1423,7 +1575,7 @@ router.post("/:user/:project/tool", checkSharePermission, requireEditPermission,
         .then(async (project) => {
           const tool = { procedure: req.body.procedure, params: req.body.params };
           const tools = insertPipelineTool(project.tools, tool);
-          const pipelineError = validateFrameExtraction(tools);
+          const pipelineError = validatePipeline(tools, project);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
           project.tools = tools;
 
@@ -1477,7 +1629,7 @@ router.post(
       .then(async (project) => {
         if (!Array.isArray(req.body)) return res.status(400).jsonp("Tools must be an array");
         const tools = req.body.map((tool, position) => ({ ...tool, position }));
-        const pipelineError = validateFrameExtraction(tools);
+        const pipelineError = validatePipeline(tools, project);
         if (pipelineError) return res.status(400).jsonp(pipelineError);
         project.tools = tools;
 
@@ -1543,7 +1695,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
         return;
       }
 
-      const pipelineError = validateFrameExtraction(project.tools);
+      const pipelineError = validatePipeline(project.tools, project);
       if (pipelineError) return res.status(400).jsonp(pipelineError);
 
       // Video
@@ -1560,6 +1712,15 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
         res.status(400).jsonp("The pipeline only has video effects and the project has no videos");
         return;
       }
+
+      // Before charging any operation: without its LUT the run cannot succeed
+      try {
+        await prepareLuts(project);
+      } catch (error) {
+        console.error("Error preparing LUTs:", error.message);
+        return res.status(502).jsonp("The colour LUT could not be loaded. Please try again.");
+      }
+
       // Each effect applied to a video counts as one operation
       const vid_ops = videoOps(project);
 
@@ -1643,7 +1804,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             const tool = imageTools(project)[0];
             if (!tool) continue; // only video effects: images are left as they are
             tool_name = tool.procedure;
-            params = tool.params;
+            params = workerParams(tool, project);
           }
 
           const process = {
@@ -1869,7 +2030,7 @@ router.put(
             _id: prev_tool._id,
           };
 
-          const pipelineError = validateFrameExtraction(project.tools);
+          const pipelineError = validatePipeline(project.tools, project);
           if (pipelineError) return res.status(400).jsonp(pipelineError);
 
           const updated = await Project.updateIfVersion(

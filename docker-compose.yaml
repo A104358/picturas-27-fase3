@@ -145,6 +145,9 @@ services:
       VIDEO_FREE_MAX_SIZE_MB: 100
       VIDEO_PREMIUM_MAX_DURATION_S: 600
       VIDEO_PREMIUM_MAX_SIZE_MB: 1024
+      # Custom colour LUTs (.cube), premium only
+      LUT_MAX_SIZE_MB: 16
+      LUT_MAX_PER_PROJECT: 10
     networks:
       - elk
     volumes:
@@ -380,6 +383,19 @@ services:
     build:
       context: ./Tools
       dockerfile: rotate/Dockerfile
+    restart: on-failure
+    networks:
+      - elk
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - image_data:/app/images
+
+  color_grade_tool:
+    build:
+      context: ./Tools
+      dockerfile: color_grade/Dockerfile
     restart: on-failure
     networks:
       - elk

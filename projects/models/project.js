@@ -30,11 +30,19 @@ const imgSchema = new mongoose.Schema({
 });
 
 
+// Custom colour LUT (.cube) kept in the "src" stage of the object storage
+const lutSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  size: { type: Number, required: true }, // grid points per axis
+  key: { type: String, required: true },
+});
+
 const projectSchema = new mongoose.Schema({
   name: { type: String, required: true },
   user_id: { type: mongoose.Schema.Types.ObjectId, required: true },
   imgs: { type: [imgSchema], default: [] },
   tools: { type: [toolSchema], default: [] },
+  luts: { type: [lutSchema], default: [] },
   version: { type: Number, default: 0 },
   activeToken: { type: Number, default: 0 },
   resultsToken: { type: Number, default: 0 },
