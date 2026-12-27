@@ -46,12 +46,23 @@ export function getErrorMessage(
       ? error.response?.data
       : undefined;
 
+  // The project changed since it was loaded (e.g. in another tab)
+  if (axios.isAxiosError(error) && error.response?.status === 409 && !backendMsg) {
+    return {
+      title: "Projeto desatualizado",
+      description:
+        "O projeto foi alterado entretanto. Recarrega a página e tenta novamente.",
+    };
+  }
+
   // Exemplos de códigos / mensagens do backend que já vi no código
-  if (backendMsg === "No more daily_operations available") {
+  // (processProject rethrows this one as a plain Error)
+  const limitMsg = "No more daily_operations available";
+  if (backendMsg === limitMsg || (error instanceof Error && error.message === limitMsg)) {
     return {
       title: "Limite diário atingido",
       description:
-        "Atingiste o limite diário de operações avançadas. Volta a tentar amanhã ou faz upgrade para Premium.",
+        "Atingiste o limite diário de operações. Cada efeito aplicado a um vídeo conta como uma. Volta a tentar amanhã ou faz upgrade para Premium.",
     };
   }
 

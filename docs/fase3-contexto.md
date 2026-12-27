@@ -153,3 +153,5 @@ foram lidos**.
 - Dois defeitos da base na importação de `.zip`, corrigidos no frontend: no Windows o ficheiro era ignorado
   sem aviso (tipo MIME `application/x-zip-compressed`), e os vídeos dentro do zip eram descartados.
   Passa a contar a extensão e há um aviso quando não há nada para importar. Verificado num navegador.
+- Terceiro defeito da base, corrigido: ao aplicar sem operações diárias suficientes, a interface mostrava um
+  erro genérico em vez de "Limite diário atingido". O mesmo texto genérico escondia também os conflitos de versão (409).
