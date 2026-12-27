@@ -32,7 +32,7 @@ Behind the gateway:
 - `Tools/<tool>/`: one Python microservice per effect, consuming `<tool>_queue` on the
   `picturas` direct exchange (RabbitMQ) and reading/writing the shared `image_data` volume.
   - Image tools (PIL): `binarization`, `border`, `brightness`, `contrast`, `cut`, `resize`,
-    `rotate`, `saturation`; `watermark` runs from a pre-built public image.
+    `rotate`, `saturation`, `color_grade`; `watermark` runs from a pre-built public image.
   - AI tools: `bg_remove_ai`, `cut_ai`, `expand_ai` (uses `generative-mock/`), `obj_ai`,
     `people_ai`, `text_ai`, `upgrade_ai`.
   - `Tools/utils/`: shared RabbitMQ, image I/O and message helpers.
@@ -70,6 +70,11 @@ Behind the gateway:
   is a frame manifest; preview is a contact sheet across the edited timeline. The
   orchestrator saves each frame as a separate image Result with the source `img_id`
   and unique result ID/name. Register all batch Process records before dispatch.
+- `color_grade` (built-in looks, gamma, custom `.cube` LUTs) applies to images and videos through
+  the same function, `Tools/utils/color_grading.py`. The pipeline stores a `lutId`; LUTs belong to
+  the project (`project.luts`, file in the `src` stage) and `projects/utils/colorGrade.js` turns the
+  id into a path on the shared volume when a job is sent. Only premium users import LUTs.
+  Rules are checked in both files: keep them in step.
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.
 
 ## Running and testing
@@ -93,6 +98,8 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 .venv/bin/python -m pytest -q tests
 ```
 
+- Colour grade tests: `Tools/video/.venv/bin/python -m pytest -q Tools/color_grade/tests`.
+  End-to-end, against a running app: `node --test tests/e2e/*.test.mjs`.
 - Open `https://localhost:8080` (https, port 8080) and accept the self-signed certificate.
 - `users`, `subscriptions` and `apiGateway` bind-mount their source and reload with nodemon.
   The frontend is a production build and Python tools have no bind mount: rebuild them.
@@ -121,6 +128,7 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 - RabbitMQ consumers must survive broker restarts.
 - The image tools auto-acknowledge messages and swap `messageId`/`correlationId` in their error
   replies, so their errors do not reach the user.
+  New tools must reply with `ToolMSG.send_error` instead.
 - The users service answers errors with a non-standard 701 status (including "daily limit
   reached"); `projects` maps that case to 403 before replying.
 - Image/video handling is branched in the orchestrator, PIL effects are duplicated in

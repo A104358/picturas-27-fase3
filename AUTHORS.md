@@ -62,6 +62,17 @@ output:
 - **PG64044** — Vítor Hugo Inácio Mina
 - **PG65418** — João Pedro Belece Bernardo
 
+## Phase 3 — functionality adapted from Phase 1 submissions, 2026/2027
+
+The colour grade (looks, gamma and `.cube` LUTs) was adapted from the Phase 1 submission of group
+**PL3-G7** (UC-VID-005); see [docs/fase3-cor.md](docs/fase3-cor.md) for what was reused and rewritten:
+
+- **PG63951** — Duarte Pinto Bravo
+- **PG63976** — Ivo Costa Sousa
+- **PG62405** — João Afonso Almeida Sousa
+- **PG64022** — Ricardo Eusebio Cerqueira
+- **PG65445** — Tiago Gonçalves Melo
+
 ## Continuation — Group PL?-?, 2026/2027
 
 That is you. Add your names here as you start working on the project:

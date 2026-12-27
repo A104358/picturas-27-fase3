@@ -2,33 +2,24 @@
 
 import AppDropzone from "@/components/app-dropzone";
 import NewProjectDialog from "@/components/dashboard-sidebar/new-project-dialog";
-import { extractZipImages } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { getDroppedMedia } from "@/lib/utils";
 import { ImagePlus } from "lucide-react";
 import { useState } from "react";
 
 export default function Dashboard() {
   const [files, setFiles] = useState<File[]>([]);
+  const { toast } = useToast();
 
   const handleDrop = async (acceptedFiles: File[]) => {
-    const compatibleFileTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/jpg",
-      "application/zip",
-      "video/mp4",
-      "video/quicktime",
-      "video/webm",
-    ];
-
-    // Extract images from zip files and filter out incompatible files
-    const compatibleFiles: File[] = [];
-    for (const file of acceptedFiles) {
-      if (file.type === "application/zip") {
-        const extractedFiles = await extractZipImages(file);
-        compatibleFiles.push(...extractedFiles);
-      } else if (compatibleFileTypes.includes(file.type)) {
-        compatibleFiles.push(file);
-      }
+    const compatibleFiles = await getDroppedMedia(acceptedFiles);
+    if (acceptedFiles.length > 0 && compatibleFiles.length === 0) {
+      toast({
+        title: "Nothing to import",
+        description: "No supported images or videos were found.",
+        variant: "destructive",
+      });
+      return;
     }
 
     // Handle duplicate names

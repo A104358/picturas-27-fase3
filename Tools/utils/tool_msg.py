@@ -26,6 +26,7 @@ class ToolMSG:
         'obj_ai': 'obj_ai_queue',
         'people_ai': 'people_ai_queue',
         'expand_ai': 'expand_ai_queue',
+        'color_grade': 'color_grade_queue',
         'project': 'project_queue'
     }
     
@@ -85,5 +86,23 @@ class ToolMSG:
         msg = json.dumps(msg)    
             
         self._rabbit_mq.send_rabbit_msg(msg, self._proj_queue)
-        
-    
+
+    def send_error(self, msg_id, resp_msg_id, timestamp, processing_time, code, message, input_uri):
+        """Error reply the orchestrator can match to its job: correlationId is the
+        request id, as in the success replies, and the text goes in error.msg too."""
+        self._rabbit_mq.send_rabbit_msg(json.dumps({
+            "messageId": resp_msg_id,
+            "correlationId": msg_id,
+            "timestamp": timestamp,
+            "status": "error",
+            "error": {
+                "code": code,
+                "message": message,
+                "msg": message,
+                "details": {"inputFileURI": input_uri}
+            },
+            "metadata": {
+                "processingTime": processing_time,
+                "microservice": self._microservice_name
+            }
+        }), self._proj_queue)

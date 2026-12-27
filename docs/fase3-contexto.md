@@ -112,10 +112,11 @@ foram lidos**.
 
 | Campo | Valor |
 |---|---|
-| Estado | Repositório criado a partir de `0523102`; nada implementado |
-| Próximo passo | Ler os relatórios da PL3-G7 e da PL2-G5 e confirmar as três funcionalidades |
-| Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado |
-| Atualizado em | 2026-12-23 |
+| Estado | 1.ª de 3 funcionalidades (cor/LUTs) implementada e testada: ver `docs/fase3-cor.md` |
+| Próximo passo | Sobrepor texto (PL3-G7/UC-VID-004): especificação revista, DA, implementação e testes |
+| Material | O zip da Fase 1 não está no repositório; uma sessão nova na cloud precisa que seja anexado outra vez |
+| Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado; funcionalidades = cor/LUTs, texto e anonimização de rostos |
+| Atualizado em | 2026-12-27 |
 
 ## 7. Diário (só se acrescenta)
 
@@ -124,3 +125,38 @@ foram lidos**.
 - Triagem das funcionalidades candidatas (secção 4).
 - Criado `A104358/picturas-27-fase3` a partir do oficial (`0523102`), com `upstream` para o oficial.
 - Ferramenta de IA: Claude Code (app desktop), numa sessão iniciada no repositório da Fase 2.
+
+### 2026-12-27 — linha de base dos testes
+- Leitura dos relatórios não feita: o zip da Fase 1 não está acessível na sessão cloud.
+- Testes existentes a passar antes de qualquer alteração: 74 em `Tools/video/tests` (pytest) e
+  8 em `projects/tests` (`npm install` e `node --test tests/*.test.js`, em `projects/`).
+- Aplicação completa (Docker Compose) não executada.
+
+### 2026-12-27 — escolha confirmada e cor/LUTs
+- Zip anexado e lidos os casos de uso PL3-G7/UC-VID-004, PL3-G7/UC-VID-005 e PL2-G5/UC-VID-004.
+  O autor confirmou as três funcionalidades: cor/LUTs, texto e rostos.
+- **Texto (PL3-G7/UC-VID-004), a rever:** até 20 blocos no perfil Registado, sem limite no Premium;
+  SRT/VTT em UTF-8; faixa de legendas separada só no Premium; fonte de recurso para carateres em falta;
+  exige conta. Falta definir o tempo nas imagens e a fronteira com `subtitles`.
+- **Rostos (PL2-G5/UC-VID-004), a rever:** YuNet com deteção a cada 3 fotogramas, que pode deixar um rosto
+  visível até 2; intensidade 1–10, margem 0–100 %; aviso quando não há rostos; exige conta. A origem
+  não trata imagens, não combina com outras ferramentas e não mediu a taxa de deteção.
+- Cor/LUTs implementada. Testes: 42 (`Tools/color_grade`), 78 (`Tools/video`), 16 (`projects`), 3 ponta a
+  ponta com os serviços reais, e a interface num navegador (importar, pré-visualizar, aplicar).
+- O teste no navegador encontrou dois defeitos, corrigidos: o LUT importado não aparecia na lista e a
+  seleção perdia-se ao recarregar o projeto.
+- **Por fazer:** construir as imagens Docker do projeto. Na sessão cloud o repositório Debian está bloqueado,
+  por isso os serviços correram com o código montado em contentores genéricos.
+
+### 2026-12-27 — teste no computador do autor
+- As imagens Docker necessárias à cor construíram e arrancaram no Windows; a pré-visualização em sépia está correta.
+- Dois defeitos da base na importação de `.zip`, corrigidos no frontend: no Windows o ficheiro era ignorado
+  sem aviso (tipo MIME `application/x-zip-compressed`), e os vídeos dentro do zip eram descartados.
+  Passa a contar a extensão e há um aviso quando não há nada para importar. Verificado num navegador.
+- Terceiro defeito da base, corrigido: ao aplicar sem operações diárias suficientes, a interface mostrava um
+  erro genérico em vez de "Limite diário atingido". O mesmo texto genérico escondia também os conflitos de versão (409).
+- Defeito da cor encontrado pelo autor e corrigido: ao importar um LUT, abrir a janela de ficheiros fechava o painel
+  e o ficheiro perdia-se sem erro. Não apareceu nos testes na cloud porque `frontend/Dockerfile` não copia o
+  `bun.lockb`: a imagem instala versões mais recentes (menu do Radix 2.3.3, que fecha ao perder o foco) do que
+  as do ficheiro (2.1.4). A partir daqui, testar o frontend com instalação sem lockfile.
+- **A decidir na preparação para produção:** copiar o `bun.lockb` no Dockerfile, para construções reprodutíveis.

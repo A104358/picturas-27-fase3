@@ -18,6 +18,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - [HTTPS and Certificates](#-https-and-certificates)
 - [Configuration](#-configuration)
 - [Project Structure](#-project-structure)
+- [Colour Grade](#-colour-grade)
 - [Video Tools](#-video-tools)
 - [Development Workflow](#-development-workflow)
 - [Troubleshooting](#-troubleshooting)
@@ -34,6 +35,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - **Basic Editing**: brightness, contrast, saturation adjustments
 - **Geometric Operations**: resize, rotate, crop
 - **Filters and Effects**: binarization, borders, watermark
+- **Colour grade**: built-in looks, gamma and custom `.cube` LUTs — see [Colour Grade](#-colour-grade)
 - **Bulk Processing**: apply a pipeline of tools to multiple images
 
 ### Video Editing
@@ -45,8 +47,8 @@ PictuRAS is a web-based image and video editing platform that combines tradition
   video in the spoken language — see [Video Tools](#-video-tools)
 - **Extract frames**: turn every video into up to 100 PNG/JPEG stills, by count or interval,
   as the last pipeline step
-- **Shared effects**: brightness, contrast, saturation, binarization, border, resize, rotate and
-  crop also apply to every frame of a video
+- **Shared effects**: brightness, contrast, saturation, binarization, colour grade, border, resize,
+  rotate and crop also apply to every frame of a video
 - **Fast preview**: previews render only the first 3 s (`VIDEO_PREVIEW_SECONDS`)
 - **Export**: always MP4 (H.264 + AAC), keeping the original audio
 - AI tools, watermark and PDF export are image-only and hidden in projects that contain videos
@@ -110,7 +112,7 @@ are **not** published to the host unless noted otherwise — they talk to each o
    └────────┘ └────────┘ │     └────────┘   │
                          │                  │
                     ┌────▼──────────────────┴────┐
-                    │      RabbitMQ  :5672       │◄─── 16 image tools + video_tool
+                    │      RabbitMQ  :5672       │◄─── 17 image tools + video_tool
                     │    exchange "picturas"     │     (one queue per tool)
                     └────────────────────────────┘
 ```
@@ -144,7 +146,7 @@ image from the shared `image_data` volume, and publishes the result back to the 
 exchange:
 
 `binarization` · `border` · `brightness` · `contrast` · `cut` · `resize` · `rotate` ·
-`saturation` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
+`saturation` · `color_grade` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
 `text_ai` · `upgrade_ai`
 
 > The `watermark` tool runs from a pre-built public image
@@ -373,6 +375,7 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `GEN_EXPAND_URL`                              | `http://generative-mock:7860` | expand_ai              | Generative image API endpoint                |
 | `VIDEO_FREE_MAX_DURATION_S` / `_MAX_SIZE_MB`  | `60` / `100`                  | projects               | Video upload limits for free accounts        |
 | `VIDEO_PREMIUM_MAX_DURATION_S` / `_SIZE_MB`   | `600` / `1024`                | projects               | Video upload limits for premium accounts     |
+| `LUT_MAX_SIZE_MB` / `LUT_MAX_PER_PROJECT`     | `16` / `10`                   | projects               | Limits for custom colour LUTs                |
 | `VIDEO_PREVIEW_SECONDS`                       | `3`                           | video_tool             | Length of a video preview render             |
 | `WHISPER_MODEL`                               | `small`                       | video_tool             | Faster-Whisper model for automatic subtitles |
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
@@ -432,6 +435,24 @@ picturas-27/
 ├── docker-compose.yaml       # Service orchestration — the single source of truth
 └── LICENSE                   # CC BY-NC-SA 4.0
 ```
+
+---
+
+## 🎨 Colour Grade
+
+Choose **Colour grade** in the toolbar, pick a look (sepia, black & white, high contrast or
+cinematic), set its intensity and an optional gamma, and **Save**. It applies to every image and
+video of the project, with the same result on both, and combines with the other tools in order.
+
+- **Custom LUTs**: premium users can import 3D `.cube` files (grid 2–65, input range 0 to 1) into
+  the project, up to 10 of 16 MB each. Invalid files are refused with the reason. Everyone who can edit the
+  project can use them; a LUT used by the pipeline cannot be deleted.
+- Gamma is applied before the look, and intensity blends the look with the picture.
+- Colours are assumed to be sRGB/Rec.709; log footage is not normalized.
+- On a video it counts as one operation, like any other effect.
+
+Adapted from the Phase 1 submission of group **PL3-G7** (see [AUTHORS.md](AUTHORS.md)), which
+applied it to videos only, with ffmpeg filters.
 
 ---
 
@@ -540,6 +561,19 @@ The orchestration tests for the video pipeline and frame extraction run inside `
 
 ```bash
 docker compose run --rm --no-deps projects sh -c "node --test tests/*.test.js"
+```
+
+The image side of the colour grade needs neither ffmpeg nor RabbitMQ. From the repository root,
+with the same virtual environment:
+
+```bash
+Tools/video/.venv/bin/python -m pytest -q Tools/color_grade/tests
+```
+
+The end-to-end tests use a running application through its public URL (Node 20+ and ffmpeg):
+
+```bash
+node --test tests/e2e/*.test.mjs
 ```
 
 For manual tests, `samples/video/` has a valid 10 s 720p MP4, a MOV, a 90 s video that the free

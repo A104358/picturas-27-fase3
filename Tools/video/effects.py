@@ -7,6 +7,8 @@ the same ones the frontend already sends to the image tools.
 """
 from PIL import Image, ImageEnhance, ImageOps
 
+from utils.color_grading import color_grade
+
 
 def brightness(img: Image.Image, brightness: float) -> Image.Image:
     return ImageEnhance.Brightness(img).enhance(float(brightness))
@@ -52,6 +54,7 @@ FRAME_EFFECTS = {
     "binarization": binarization,
     "cut": cut,
     "border": border,
+    "color_grade": color_grade,
 }
 
 # Effects that act on time (only meaningful for video)
