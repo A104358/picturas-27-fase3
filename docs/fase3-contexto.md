@@ -114,8 +114,9 @@ foram lidos**.
 |---|---|
 | Estado | Repositório criado a partir de `0523102`; nada implementado |
 | Próximo passo | Ler os relatórios da PL3-G7 e da PL2-G5 e confirmar as três funcionalidades |
+| Bloqueio | O zip da Fase 1 só existe no computador do autor; sessões na cloud precisam que os ficheiros sejam anexados |
 | Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado |
-| Atualizado em | 2026-12-23 |
+| Atualizado em | 2026-12-27 |
 
 ## 7. Diário (só se acrescenta)
 
@@ -124,3 +125,9 @@ foram lidos**.
 - Triagem das funcionalidades candidatas (secção 4).
 - Criado `A104358/picturas-27-fase3` a partir do oficial (`0523102`), com `upstream` para o oficial.
 - Ferramenta de IA: Claude Code (app desktop), numa sessão iniciada no repositório da Fase 2.
+
+### 2026-12-27 — linha de base dos testes
+- Leitura dos relatórios não feita: o zip da Fase 1 não está acessível na sessão cloud.
+- Testes existentes a passar antes de qualquer alteração: 74 em `Tools/video/tests` (pytest) e
+  8 em `projects/tests` (`npm install` e `node --test tests/*.test.js`, em `projects/`).
+- Aplicação completa (Docker Compose) não executada.
