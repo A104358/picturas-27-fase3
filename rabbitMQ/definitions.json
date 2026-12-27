@@ -76,6 +76,13 @@
             "arguments": {}
         },
         {
+            "name": "color_grade_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "saturation_queue",
             "vhost": "/",
             "durable": true,
@@ -232,6 +239,14 @@
             "destination": "scale_queue",
             "destination_type": "queue",
             "routing_key": "scale_queue",
+            "arguments": {}
+        },
+        {
+            "source": "picturas",
+            "vhost": "/",
+            "destination": "color_grade_queue",
+            "destination_type": "queue",
+            "routing_key": "color_grade_queue",
             "arguments": {}
         },
         {

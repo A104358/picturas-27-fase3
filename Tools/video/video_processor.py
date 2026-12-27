@@ -22,6 +22,7 @@ from fractions import Fraction
 from PIL import Image
 
 from effects import SUPPORTED, UnsupportedEffect, apply_frame_effects
+from utils.color_grading import prepare as prepare_grade
 
 # Preview: only the first seconds
 PREVIEW_SECONDS = float(os.getenv("VIDEO_PREVIEW_SECONDS", "3"))
@@ -162,6 +163,9 @@ def validate_tools(tools: list) -> None:
             raise UnsupportedEffect(
                 f"Effect '{tool.get('procedure')}' is not available for video"
             )
+        if tool["procedure"] == "color_grade":
+            # Fails before decoding if the parameters or the LUT are invalid
+            prepare_grade(tool.get("params") or {})
 
 
 def _process_video(input_path: str, output_path: str, tools: list,
