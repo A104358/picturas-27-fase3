@@ -155,3 +155,8 @@ foram lidos**.
   Passa a contar a extensão e há um aviso quando não há nada para importar. Verificado num navegador.
 - Terceiro defeito da base, corrigido: ao aplicar sem operações diárias suficientes, a interface mostrava um
   erro genérico em vez de "Limite diário atingido". O mesmo texto genérico escondia também os conflitos de versão (409).
+- Defeito da cor encontrado pelo autor e corrigido: ao importar um LUT, abrir a janela de ficheiros fechava o painel
+  e o ficheiro perdia-se sem erro. Não apareceu nos testes na cloud porque `frontend/Dockerfile` não copia o
+  `bun.lockb`: a imagem instala versões mais recentes (menu do Radix 2.3.3, que fecha ao perder o foco) do que
+  as do ficheiro (2.1.4). A partir daqui, testar o frontend com instalação sem lockfile.
+- **A decidir na preparação para produção:** copiar o `bun.lockb` no Dockerfile, para construções reprodutíveis.

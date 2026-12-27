@@ -48,10 +48,20 @@ export default function ColorGradeTool({ disabled }: { disabled: boolean }) {
   // Compared by value: adding or deleting a LUT reloads the project, and that
   // must not discard what is being edited
   const savedKey = JSON.stringify(saved ?? null);
+  const savedParams = useRef(defaults);
 
   useEffect(() => {
-    setParams({ ...defaults, ...JSON.parse(savedKey) });
-  }, [open, savedKey]);
+    savedParams.current = { ...defaults, ...JSON.parse(savedKey) };
+    setParams(savedParams.current);
+  }, [savedKey]);
+
+  useEffect(() => {
+    if (!open) setParams(savedParams.current); // closing discards the edits
+  }, [open]);
+
+  // The panel closes when the window loses focus, which includes opening the
+  // file dialog. The edits are kept here and the panel reopens after the import.
+  const paramsBeforeImport = useRef(defaults);
 
   const update = (changes: Partial<ColorGradeToolParams>) => {
     setParams((value) => ({ ...value, ...changes }));
@@ -72,7 +82,10 @@ export default function ColorGradeTool({ disabled }: { disabled: boolean }) {
     add.mutate(
       { file, projectVersion: project.version },
       {
-        onSuccess: ({ lut }) => update({ look: "custom", lutId: lut._id }),
+        onSuccess: ({ lut }) => {
+          setOpen(true);
+          update({ ...paramsBeforeImport.current, look: "custom", lutId: lut._id });
+        },
         onError: showError,
       },
     );
@@ -92,104 +105,109 @@ export default function ColorGradeTool({ disabled }: { disabled: boolean }) {
     (params.look === "none" || params.intensity === 0) && params.gamma === 1;
 
   return (
-    <ToolbarButton
-      open={open}
-      setOpen={setOpen}
-      icon={Palette}
-      label="Colour grade"
-      disabled={disabled}
-      isDefault={noEffect && !saved}
-      saveDisabled={noEffect || busy}
-      tool={{ procedure: "color_grade", params }}
-      onDefault={() => {
-        setParams(defaults);
-        setHasUnsavedChanges(false);
-      }}
-    >
-      <div className="space-y-3 max-w-72">
-        <Label htmlFor="grade-look">Look</Label>
-        <div className="flex gap-1">
-          <select
-            id="grade-look"
-            className="w-full min-w-0 rounded border bg-background p-2 text-sm"
-            value={params.lutId ?? params.look}
-            onChange={(e) => selectLook(e.target.value)}
-          >
-            {looks.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-            {luts.length > 0 && (
-              <optgroup label="Custom LUTs">
-                {luts.map((lut) => (
-                  <option key={lut._id} value={lut._id}>
-                    {lut.name} ({lut.size}³)
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          {params.lutId && params.lutId !== saved?.lutId && (
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Delete this LUT from the project"
-              disabled={busy}
-              onClick={() => removeLut(params.lutId!)}
+    <>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".cube"
+        className="hidden"
+        aria-label="LUT file"
+        onChange={(e) => {
+          uploadLut(e.target.files?.[0]);
+          e.target.value = ""; // the same file can be chosen again
+        }}
+      />
+      <ToolbarButton
+        open={open}
+        setOpen={setOpen}
+        icon={Palette}
+        label="Colour grade"
+        disabled={disabled}
+        isDefault={noEffect && !saved}
+        saveDisabled={noEffect || busy}
+        tool={{ procedure: "color_grade", params }}
+        onDefault={() => {
+          setParams(defaults);
+          setHasUnsavedChanges(false);
+        }}
+      >
+        <div className="space-y-3 max-w-72">
+          <Label htmlFor="grade-look">Look</Label>
+          <div className="flex gap-1">
+            <select
+              id="grade-look"
+              className="w-full min-w-0 rounded border bg-background p-2 text-sm"
+              value={params.lutId ?? params.look}
+              onChange={(e) => selectLook(e.target.value)}
             >
-              <Trash2 />
-            </Button>
+              {looks.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+              {luts.length > 0 && (
+                <optgroup label="Custom LUTs">
+                  {luts.map((lut) => (
+                    <option key={lut._id} value={lut._id}>
+                      {lut.name} ({lut.size}³)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            {params.lutId && params.lutId !== saved?.lutId && (
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Delete this LUT from the project"
+                disabled={busy}
+                onClick={() => removeLut(params.lutId!)}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </div>
+
+          <Button
+            variant="outline"
+            className="h-8 w-full text-xs"
+            disabled={!isPremium || busy}
+            onClick={() => {
+              paramsBeforeImport.current = params;
+              fileInput.current?.click();
+            }}
+          >
+            {add.isPending ? <LoaderCircle className="animate-spin" /> : <Upload />}
+            Import LUT (.cube)
+          </Button>
+          {!isPremium && (
+            <p className="text-xs text-muted-foreground">
+              Importing LUTs is available to premium users.
+            </p>
           )}
-        </div>
 
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".cube"
-          className="hidden"
-          aria-label="LUT file"
-          onChange={(e) => {
-            uploadLut(e.target.files?.[0]);
-            e.target.value = ""; // the same file can be chosen again
-          }}
-        />
-        <Button
-          variant="outline"
-          className="h-8 w-full text-xs"
-          disabled={!isPremium || busy}
-          onClick={() => fileInput.current?.click()}
-        >
-          {add.isPending ? <LoaderCircle className="animate-spin" /> : <Upload />}
-          Import LUT (.cube)
-        </Button>
-        {!isPremium && (
+          <Label>Intensity: {params.intensity}%</Label>
+          <Slider
+            aria-label="Intensity"
+            min={0}
+            max={100}
+            step={1}
+            value={[params.intensity]}
+            disabled={params.look === "none"}
+            onValueChange={([intensity]) => update({ intensity })}
+          />
+          <Label>Gamma: {params.gamma.toFixed(2)}</Label>
+          <Slider
+            aria-label="Gamma"
+            min={0.1}
+            max={3}
+            step={0.05}
+            value={[params.gamma]}
+            onValueChange={([gamma]) => update({ gamma: Number(gamma.toFixed(2)) })}
+          />
           <p className="text-xs text-muted-foreground">
-            Importing LUTs is available to premium users.
+            Applies to every image and video of the project. Gamma is applied before the look.
           </p>
-        )}
-
-        <Label>Intensity: {params.intensity}%</Label>
-        <Slider
-          aria-label="Intensity"
-          min={0}
-          max={100}
-          step={1}
-          value={[params.intensity]}
-          disabled={params.look === "none"}
-          onValueChange={([intensity]) => update({ intensity })}
-        />
-        <Label>Gamma: {params.gamma.toFixed(2)}</Label>
-        <Slider
-          aria-label="Gamma"
-          min={0.1}
-          max={3}
-          step={0.05}
-          value={[params.gamma]}
-          onValueChange={([gamma]) => update({ gamma: Number(gamma.toFixed(2)) })}
-        />
-        <p className="text-xs text-muted-foreground">
-          Applies to every image and video of the project. Gamma is applied before the look.
-        </p>
-      </div>
-    </ToolbarButton>
+        </div>
+      </ToolbarButton>
+    </>
   );
 }
