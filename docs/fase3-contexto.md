@@ -112,11 +112,11 @@ foram lidos**.
 
 | Campo | Valor |
 |---|---|
-| Estado | 1.ª de 3 funcionalidades (cor/LUTs) implementada e testada: ver `docs/fase3-cor.md` |
-| Próximo passo | Sobrepor texto (PL3-G7/UC-VID-004): especificação revista, DA, implementação e testes |
+| Estado | Cor/LUTs fechada e no `main` (`docs/fase3-cor.md`); texto implementado, por testar no computador do autor (`docs/fase3-texto.md`) |
+| Próximo passo | Autor testa o texto; depois, anonimização de rostos (PL2-G5/UC-VID-004) |
 | Material | O zip da Fase 1 não está no repositório; uma sessão nova na cloud precisa que seja anexado outra vez |
 | Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado; funcionalidades = cor/LUTs, texto e anonimização de rostos |
-| Atualizado em | 2026-12-27 |
+| Atualizado em | 2026-12-30 |
 
 ## 7. Diário (só se acrescenta)
 
@@ -160,3 +160,10 @@ foram lidos**.
   `bun.lockb`: a imagem instala versões mais recentes (menu do Radix 2.3.3, que fecha ao perder o foco) do que
   as do ficheiro (2.1.4). A partir daqui, testar o frontend com instalação sem lockfile.
 - **A decidir na preparação para produção:** copiar o `bun.lockb` no Dockerfile, para construções reprodutíveis.
+
+### 2026-12-30 — texto e legendas
+- Cor/LUTs aceite pelo autor (filtros e LUT, em imagem e vídeo) e integrada no `main` pelo PR n.º 1.
+- Texto implementado: ferramenta `text_overlay`, worker de vídeo, regras no `projects`, editor e importação SRT/VTT.
+- Testes: 40 (`Tools/text_overlay`), 91 (`Tools/video`), 42 (`Tools/color_grade`), 22 (`projects`), 4 (legendas) e 5 ponta
+  a ponta. Verificado num navegador: criar, importar, recusar, pré-visualizar e aplicar.
+- **Por fazer:** construir as imagens novas, `text_overlay_tool` e `video_tool`, que passam a instalar `fonts-symbola`.

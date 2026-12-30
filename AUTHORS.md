@@ -64,8 +64,9 @@ output:
 
 ## Phase 3 — functionality adapted from Phase 1 submissions, 2026/2027
 
-The colour grade (looks, gamma and `.cube` LUTs) was adapted from the Phase 1 submission of group
-**PL3-G7** (UC-VID-005); see [docs/fase3-cor.md](docs/fase3-cor.md) for what was reused and rewritten:
+The colour grade (UC-VID-005) and the text and captions tool (UC-VID-004) were adapted from the Phase 1
+submission of group **PL3-G7**; see [docs/fase3-cor.md](docs/fase3-cor.md) and
+[docs/fase3-texto.md](docs/fase3-texto.md) for what was reused and rewritten:
 
 - **PG63951** — Duarte Pinto Bravo
 - **PG63976** — Ivo Costa Sousa
