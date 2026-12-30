@@ -23,7 +23,7 @@ db.once("open", () => {
 var app = express();
 
 app.use(logger("dev"));
-app.use(express.json());
+app.use(express.json({ limit: "1mb" })); // a project can hold hundreds of captions
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));

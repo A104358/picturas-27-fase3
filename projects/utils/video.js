@@ -6,7 +6,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { v4: uuidv4 } = require("uuid");
-const { workerParams, validateColorGrades } = require("./colorGrade");
+const colorGrade = require("./colorGrade");
+const textOverlay = require("./textOverlay");
 
 // Accepted input containers and codecs
 const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm"];
@@ -17,7 +18,7 @@ const ALLOWED_VIDEO_CODECS = ["h264", "hevc", "vp8", "vp9", "av1", "mpeg4"];
 const VIDEO_TOOLS = [
   "brightness", "contrast", "saturation", "rotate", "resize",
   "binarization", "cut", "border", "trim", "speed", "subtitles", "extract_frames",
-  "color_grade",
+  "color_grade", "text_overlay",
 ];
 // Effects that only exist for video (images ignore them)
 const VIDEO_ONLY_TOOLS = ["trim", "speed", "subtitles", "extract_frames"];
@@ -159,12 +160,21 @@ function appliesToVideo(tool, imgId) {
   return !target || String(target) === String(imgId);
 }
 
+// The parameters a worker receives to apply `tool` to one image or video
+function workerParams(tool, project, imgId) {
+  if (tool.procedure !== textOverlay.TOOL) return colorGrade.workerParams(tool, project);
+  const media = project.imgs.find((img) => String(img._id) === String(imgId));
+  return { blocks: textOverlay.blocksFor(tool, media) };
+}
+
 // The ordered pipeline of one video, sent to the video worker in a single message
 function videoPipeline(project, imgId) {
   return [...(project.tools || [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .filter((t) => appliesToVideo(t, imgId))
-    .map((t) => ({ procedure: t.procedure, params: workerParams(t, project) }));
+    .map((t) => ({ procedure: t.procedure, params: workerParams(t, project, imgId) }))
+    // text meant for other files is neither applied nor charged
+    .filter((t) => t.procedure !== textOverlay.TOOL || t.params.blocks.length > 0);
 }
 
 // Pipeline effects that make no sense for video
@@ -199,7 +209,9 @@ function validateFrameExtraction(tools) {
 // Everything that must hold before a pipeline is stored or run.
 // Returns null, or a message with the reason.
 function validatePipeline(tools, project) {
-  return validateFrameExtraction(tools) || validateColorGrades(tools, project);
+  return validateFrameExtraction(tools) ||
+    colorGrade.validateColorGrades(tools, project) ||
+    textOverlay.validateTexts(tools);
 }
 
 // Newly added effects run before the terminal extractor, regardless of client position.
@@ -227,6 +239,7 @@ module.exports = {
   probeVideoBuffer,
   validateVideo,
   imageTools,
+  workerParams,
   videoPipeline,
   unsupportedVideoTools,
   videoOps,
