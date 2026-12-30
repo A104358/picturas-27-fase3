@@ -304,7 +304,7 @@ useEffect(() => {
       <DialogContent className="max-w-[80%] mt-4 overflow-y-scroll overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>
-            {previewIsVideo ? "Video Preview (first seconds)" : "Image Preview"}
+            {previewIsVideo ? "Video Preview (short excerpt)" : "Image Preview"}
           </DialogTitle>
         </DialogHeader>
         <div className="flex justify-center items-center">

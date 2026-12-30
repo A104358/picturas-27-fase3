@@ -36,6 +36,7 @@ import SpeedTool from "./speed-tool";
 import SubtitlesTool from "./subtitles-tool";
 import ExtractFramesTool from "./extract-frames-tool";
 import ColorGradeTool from "./color-grade-tool";
+import TextTool from "./text-tool";
 import { isVideo } from "@/lib/projects";
 
 export function Toolbar() {
@@ -80,6 +81,7 @@ export function Toolbar() {
         <CropTool disabled={disabled} />
         <ResizeTool disabled={disabled} />
         <BorderTool disabled={disabled} />
+        <TextTool disabled={disabled} />
         {/* Only shown when the project has videos */}
         <TrimTool disabled={disabled} />
         <SpeedTool disabled={disabled} />

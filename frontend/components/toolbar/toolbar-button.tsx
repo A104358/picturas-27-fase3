@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useCurrentImage,
@@ -40,6 +41,9 @@ interface ToolbarButtonProps {
   saveDisabled?: boolean;
   isDefault?: boolean;
   isPremium?: boolean;
+  requiresAccount?: boolean;
+  // Opens the tool in a dialog with this description, for tools that need room
+  dialog?: string;
   tool: Omit<ProjectTool, "position">;
   children?: React.ReactNode;
   noParams?: boolean;
@@ -60,6 +64,8 @@ export function ToolbarButton({
   saveDisabled = false,
   isDefault = false,
   isPremium = false,
+  requiresAccount = false,
+  dialog,
   tool,
   children,
   noParams = false,
@@ -76,6 +82,7 @@ export function ToolbarButton({
   const { setHasUnsavedChanges } = useUnsavedChanges();
   const { toast } = useToast();
   const canEdit = useCanEditProject();
+  const needsLogin = (isPremium || requiresAccount) && session.user.type === "anonymous";
 
   const socket = useGetSocket(session.token);
   const searchParams = useSearchParams();
@@ -262,7 +269,7 @@ export function ToolbarButton({
       return;
     }
 
-    if (isPremium && session.user.type === "anonymous") {
+    if (needsLogin) {
       router.push("/login");
       return;
     }
@@ -270,6 +277,8 @@ export function ToolbarButton({
     if (noParams) {
       if (prevTool) handleDeleteTool();
       else handleAddTool(true);
+    } else if (dialog) {
+      setOpen(true);
     }
   }
 
@@ -347,9 +356,64 @@ export function ToolbarButton({
     </Tooltip>
   );
 
+  const actions = (
+    <div className="flex w-full gap-1 items-center">
+      <Button
+        variant="outline"
+        className="h-6 text-xs"
+        onClick={() => {
+          handleDeleteTool();
+          onDefault();
+        }}
+        disabled={isDefault}
+      >
+        Default
+      </Button>
+
+      <Button
+        variant="outline"
+        onClick={() => handleAddTool(true)}
+        className="h-6 text-xs"
+        disabled={isDefault || previewDisabled || saveDisabled}
+      >
+        Preview
+      </Button>
+
+      <Button
+        onClick={() => handleAddTool(false)}
+        disabled={isDefault || saveDisabled}
+        className="h-6 text-xs w-full"
+      >
+        Save
+      </Button>
+    </div>
+  );
+
+  if (dialog) {
+    return (
+      <>
+        <TButton />
+        <Dialog open={open} onOpenChange={setOpen}>
+          {/* A click outside must not discard the edits */}
+          <DialogContent
+            className="max-h-[95vh] max-w-4xl overflow-y-auto"
+            onInteractOutside={(e) => e.preventDefault()}
+          >
+            <DialogHeader>
+              <DialogTitle>{label}</DialogTitle>
+              <DialogDescription>{dialog}</DialogDescription>
+            </DialogHeader>
+            {children}
+            {actions}
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      {!locked && !((isPremium && session.user.type === "anonymous") || noParams) ? (
+      {!locked && !(needsLogin || noParams) ? (
         <DropdownMenuTrigger asChild disabled={uiDisabled}>
           <div>
             <TButton />
@@ -375,36 +439,7 @@ export function ToolbarButton({
         <div className="p-1">{children}</div>
         <DropdownMenuSeparator />
 
-        <div className="flex w-full gap-1 items-center">
-          <Button
-            variant="outline"
-            className="h-6 text-xs"
-            onClick={() => {
-              handleDeleteTool();
-              onDefault();
-            }}
-            disabled={isDefault}
-          >
-            Default
-          </Button>
-
-          <Button
-            variant="outline"
-            onClick={() => handleAddTool(true)}
-            className="h-6 text-xs"
-            disabled={isDefault || previewDisabled || saveDisabled}
-          >
-            Preview
-          </Button>
-
-          <Button
-            onClick={() => handleAddTool(false)}
-            disabled={isDefault || saveDisabled}
-            className="h-6 text-xs w-full"
-          >
-            Save
-          </Button>
-        </div>
+        {actions}
       </DropdownMenuContent>
     )}
     </DropdownMenu>
