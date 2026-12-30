@@ -21,6 +21,7 @@ from pika.exchange_type import ExchangeType
 import utils.env as env
 from effects import UnsupportedEffect
 from utils.color_grading import InvalidGrade
+from utils.text_overlay import InvalidText
 from video_processor import InvalidSpeed, InvalidTrim, InvalidVideo, process_video
 
 EXCHANGE = "picturas"
@@ -37,6 +38,7 @@ CODES = {
     "invalid_video": 2004,
     "invalid_speed": 2005,
     "invalid_grade": 2006,
+    "invalid_text": 2007,
 }
 
 
@@ -165,6 +167,8 @@ class VideoWorker:
                 self._reply_error(msg_id, started, CODES["invalid_speed"], str(e), input_uri)
             except InvalidGrade as e:
                 self._reply_error(msg_id, started, CODES["invalid_grade"], str(e), input_uri)
+            except InvalidText as e:
+                self._reply_error(msg_id, started, CODES["invalid_text"], str(e), input_uri)
             except InvalidVideo as e:
                 self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
             except Exception as e:  # noqa: BLE001 - any other failure is reported

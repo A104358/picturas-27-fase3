@@ -11,6 +11,9 @@ picture.
 Speed changes the playback rate (0.25x to 5x): frame timestamps are rescaled
 while decoding and the audio tempo is changed by the same factor, so both stay
 in sync. Trim times always refer to the original video.
+
+Text times refer to the video as it is at that point of the pipeline, i.e.
+after the trims and speed changes that come before the text.
 """
 import json
 import os
@@ -23,6 +26,7 @@ from PIL import Image
 
 from effects import SUPPORTED, UnsupportedEffect, apply_frame_effects
 from utils.color_grading import prepare as prepare_grade
+from utils.text_overlay import prepare as prepare_text, visible
 
 # Preview: only the first seconds
 PREVIEW_SECONDS = float(os.getenv("VIDEO_PREVIEW_SECONDS", "3"))
@@ -138,6 +142,23 @@ def resolve_speed(tools: list) -> float:
     return factor
 
 
+class TextTimeline:
+    """The blocks of one text effect, on the clock of the source video."""
+
+    def __init__(self, tools: list, index: int, duration: float):
+        before = tools[:index]
+        self.blocks = prepare_text((tools[index].get("params") or {}).get("blocks"))
+        self.origin = resolve_trim(before, duration)[0]
+        self.speed = resolve_speed(before)
+
+    def at(self, source_time: float) -> list:
+        return visible(self.blocks, (source_time - self.origin) / self.speed)
+
+    def first(self) -> float:
+        """Source time of the first block."""
+        return self.origin + min(b.start for b in self.blocks) * self.speed
+
+
 def atempo_chain(factor: float) -> str:
     """ffmpeg atempo filters for `factor` (each atempo stage must be in [0.5, 2])."""
     stages = []
@@ -166,6 +187,8 @@ def validate_tools(tools: list) -> None:
         if tool["procedure"] == "color_grade":
             # Fails before decoding if the parameters or the LUT are invalid
             prepare_grade(tool.get("params") or {})
+        if tool["procedure"] == "text_overlay":
+            prepare_text((tool.get("params") or {}).get("blocks"))
 
 
 def _process_video(input_path: str, output_path: str, tools: list,
@@ -180,9 +203,16 @@ def _process_video(input_path: str, output_path: str, tools: list,
     speed = resolve_speed(tools)
     info = probe(input_path)
     start, end = resolve_trim(tools, info["duration"])
+    texts = {i: TextTimeline(tools, i, info["duration"])
+             for i, tool in enumerate(tools) if tool.get("procedure") == "text_overlay"}
     if preview:
         # the preview shows PREVIEW_SECONDS of output, i.e. PREVIEW_SECONDS * speed of source
-        end = min(end, start + PREVIEW_SECONDS * speed)
+        length = PREVIEW_SECONDS * speed
+        first = min((t.first() for t in texts.values() if t.blocks), default=start)
+        if start + length <= first < end:
+            # nothing to see at the beginning: show the first text instead
+            start = max(start, min(first, end - length))
+        end = min(end, start + length)
     duration = end - start
 
     w, h = info["width"], info["height"]
@@ -213,7 +243,9 @@ def _process_video(input_path: str, output_path: str, tools: list,
             if len(raw) < frame_bytes:
                 break
             frame = Image.frombytes("RGB", (w, h), raw)
-            out = apply_frame_effects(frame, tools)
+            source_time = start + frames / info["fps"] * speed
+            out = apply_frame_effects(frame, tools,
+                                      {i: t.at(source_time) for i, t in texts.items()})
 
             if encoder is None:
                 encoder = _start_encoder(input_path, tmp_out, out.size, info,

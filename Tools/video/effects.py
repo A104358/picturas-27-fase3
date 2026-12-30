@@ -8,6 +8,7 @@ the same ones the frontend already sends to the image tools.
 from PIL import Image, ImageEnhance, ImageOps
 
 from utils.color_grading import color_grade
+from utils.text_overlay import draw
 
 
 def brightness(img: Image.Image, brightness: float) -> Image.Image:
@@ -60,18 +61,24 @@ FRAME_EFFECTS = {
 # Effects that act on time (only meaningful for video)
 TIME_EFFECTS = {"trim", "speed"}
 
-SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS
+SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS | {"text_overlay"}
 
 
 class UnsupportedEffect(Exception):
     pass
 
 
-def apply_frame_effects(img: Image.Image, tools: list) -> Image.Image:
-    """Applies the frame effects in `tools`, in the given order."""
-    for tool in tools:
+def apply_frame_effects(img: Image.Image, tools: list, texts: dict = None) -> Image.Image:
+    """Applies the frame effects in `tools`, in the given order.
+
+    `texts` has the text blocks visible in this frame, by position in `tools`.
+    """
+    for index, tool in enumerate(tools):
         name = tool["procedure"]
         if name in TIME_EFFECTS:
+            continue
+        if name == "text_overlay":
+            img = draw(img, (texts or {}).get(index, []))
             continue
         fn = FRAME_EFFECTS.get(name)
         if fn is None:

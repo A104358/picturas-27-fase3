@@ -83,6 +83,13 @@
             "arguments": {}
         },
         {
+            "name": "text_overlay_queue",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "saturation_queue",
             "vhost": "/",
             "durable": true,
@@ -247,6 +254,14 @@
             "destination": "color_grade_queue",
             "destination_type": "queue",
             "routing_key": "color_grade_queue",
+            "arguments": {}
+        },
+        {
+            "source": "picturas",
+            "vhost": "/",
+            "destination": "text_overlay_queue",
+            "destination_type": "queue",
+            "routing_key": "text_overlay_queue",
             "arguments": {}
         },
         {
