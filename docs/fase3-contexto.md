@@ -112,11 +112,11 @@ foram lidos**.
 
 | Campo | Valor |
 |---|---|
-| Estado | Cor/LUTs fechada e no `main` (`docs/fase3-cor.md`); texto implementado, por testar no computador do autor (`docs/fase3-texto.md`) |
-| Próximo passo | Autor testa o texto; depois, anonimização de rostos (PL2-G5/UC-VID-004) |
+| Estado | Cor/LUTs fechada e no `main` (`docs/fase3-cor.md`); texto implementado e testado em vídeo no computador do autor (`docs/fase3-texto.md`) |
+| Próximo passo | Integrar o texto no `main`; confirmar o texto numa imagem no computador do autor; anonimização de rostos (PL2-G5/UC-VID-004) |
 | Material | O zip da Fase 1 não está no repositório; uma sessão nova na cloud precisa que seja anexado outra vez |
 | Decisões tomadas | Base = repositório oficial `0523102`; repositório individual privado; funcionalidades = cor/LUTs, texto e anonimização de rostos |
-| Atualizado em | 2026-12-30 |
+| Atualizado em | 2026-12-31 |
 
 ## 7. Diário (só se acrescenta)
 
@@ -167,3 +167,8 @@ foram lidos**.
 - Testes: 40 (`Tools/text_overlay`), 91 (`Tools/video`), 42 (`Tools/color_grade`), 22 (`projects`), 4 (legendas) e 5 ponta
   a ponta. Verificado num navegador: criar, importar, recusar, pré-visualizar e aplicar.
 - **Por fazer:** construir as imagens novas, `text_overlay_tool` e `video_tool`, que passam a instalar `fonts-symbola`.
+
+### 2026-12-31 — teste do texto no computador do autor
+- Vídeo de 6 s com um título acentuado e um SRT de duas legendas: texto, estilo e tempos corretos no MP4 final,
+  com o áudio mantido. A imagem nova do `video_tool` fica assim confirmada.
+- **Por confirmar:** a imagem do `text_overlay_tool`, porque o projeto de teste só devolveu um vídeo.
