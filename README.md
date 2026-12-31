@@ -19,6 +19,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - [Configuration](#-configuration)
 - [Project Structure](#-project-structure)
 - [Colour Grade](#-colour-grade)
+- [Text and Captions](#-text-and-captions)
 - [Video Tools](#-video-tools)
 - [Development Workflow](#-development-workflow)
 - [Troubleshooting](#-troubleshooting)
@@ -36,6 +37,7 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 - **Geometric Operations**: resize, rotate, crop
 - **Filters and Effects**: binarization, borders, watermark
 - **Colour grade**: built-in looks, gamma and custom `.cube` LUTs — see [Colour Grade](#-colour-grade)
+- **Text and captions**: timed titles, SRT/VTT import — see [Text and Captions](#-text-and-captions)
 - **Bulk Processing**: apply a pipeline of tools to multiple images
 
 ### Video Editing
@@ -47,8 +49,8 @@ PictuRAS is a web-based image and video editing platform that combines tradition
   video in the spoken language — see [Video Tools](#-video-tools)
 - **Extract frames**: turn every video into up to 100 PNG/JPEG stills, by count or interval,
   as the last pipeline step
-- **Shared effects**: brightness, contrast, saturation, binarization, colour grade, border, resize,
-  rotate and crop also apply to every frame of a video
+- **Shared effects**: brightness, contrast, saturation, binarization, colour grade, text, border,
+  resize, rotate and crop also apply to every frame of a video
 - **Fast preview**: previews render only the first 3 s (`VIDEO_PREVIEW_SECONDS`)
 - **Export**: always MP4 (H.264 + AAC), keeping the original audio
 - AI tools, watermark and PDF export are image-only and hidden in projects that contain videos
@@ -112,7 +114,7 @@ are **not** published to the host unless noted otherwise — they talk to each o
    └────────┘ └────────┘ │     └────────┘   │
                          │                  │
                     ┌────▼──────────────────┴────┐
-                    │      RabbitMQ  :5672       │◄─── 17 image tools + video_tool
+                    │      RabbitMQ  :5672       │◄─── 18 image tools + video_tool
                     │    exchange "picturas"     │     (one queue per tool)
                     └────────────────────────────┘
 ```
@@ -146,7 +148,7 @@ image from the shared `image_data` volume, and publishes the result back to the 
 exchange:
 
 `binarization` · `border` · `brightness` · `contrast` · `cut` · `resize` · `rotate` ·
-`saturation` · `color_grade` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
+`saturation` · `color_grade` · `text_overlay` · `watermark` · `bg_remove_ai` · `cut_ai` · `expand_ai` · `obj_ai` · `people_ai` ·
 `text_ai` · `upgrade_ai`
 
 > The `watermark` tool runs from a pre-built public image
@@ -376,6 +378,7 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `VIDEO_FREE_MAX_DURATION_S` / `_MAX_SIZE_MB`  | `60` / `100`                  | projects               | Video upload limits for free accounts        |
 | `VIDEO_PREMIUM_MAX_DURATION_S` / `_SIZE_MB`   | `600` / `1024`                | projects               | Video upload limits for premium accounts     |
 | `LUT_MAX_SIZE_MB` / `LUT_MAX_PER_PROJECT`     | `16` / `10`                   | projects               | Limits for custom colour LUTs                |
+| `TEXT_FREE_MAX_BLOCKS` / `TEXT_PREMIUM_MAX_BLOCKS` | `20` / `500`             | projects               | Text blocks per project                      |
 | `VIDEO_PREVIEW_SECONDS`                       | `3`                           | video_tool             | Length of a video preview render             |
 | `WHISPER_MODEL`                               | `small`                       | video_tool             | Faster-Whisper model for automatic subtitles |
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
@@ -453,6 +456,28 @@ video of the project, with the same result on both, and combines with the other 
 
 Adapted from the Phase 1 submission of group **PL3-G7** (see [AUTHORS.md](AUTHORS.md)), which
 applied it to videos only, with ffmpeg filters.
+
+---
+
+## 💬 Text and Captions
+
+Choose **Text and captions** in the toolbar, add blocks of text and **Save**. Each block has its own
+text, size, colour, position and, on videos, start and end times. The editor shows the text over the
+selected file at once; **Preview** shows the exact result. The text becomes part of the exported file.
+
+- **Captions**: import a `.srt` or `.vtt` file in UTF-8 to get one editable block per caption, for the
+  video being edited. Files with errors are refused with the reason and the line.
+- **Show in**: a block can appear in every file, in every video, or in a single file. Images ignore
+  the times.
+- **Order matters**: times count from the beginning of the video after the trims and speed changes
+  placed before the text in the pipeline.
+- Accents, CJK, Arabic, Hebrew, Cyrillic and other scripts are supported; emoji are drawn in one colour.
+- An account is required: free users can add 20 blocks per project, premium users 500. On each
+  video with text it counts as one operation.
+
+To caption speech automatically, use **Automatic subtitles** instead.
+
+Adapted from the Phase 1 submission of group **PL3-G7** (see [AUTHORS.md](AUTHORS.md)).
 
 ---
 
@@ -563,11 +588,18 @@ The orchestration tests for the video pipeline and frame extraction run inside `
 docker compose run --rm --no-deps projects sh -c "node --test tests/*.test.js"
 ```
 
-The image side of the colour grade needs neither ffmpeg nor RabbitMQ. From the repository root,
-with the same virtual environment:
+The image tools of Phase 3 need neither ffmpeg nor RabbitMQ (text needs the fonts listed in
+`Tools/text_overlay/Dockerfile`). From the repository root, with the same virtual environment:
 
 ```bash
 Tools/video/.venv/bin/python -m pytest -q Tools/color_grade/tests
+Tools/video/.venv/bin/python -m pytest -q Tools/text_overlay/tests
+```
+
+The caption file reader is tested with Node 22.6+:
+
+```bash
+cd frontend && node --experimental-strip-types --test tests/*.test.mjs
 ```
 
 The end-to-end tests use a running application through its public URL (Node 20+ and ffmpeg):

@@ -19,6 +19,7 @@ const queues = {
     'expand_ai': 'expand_ai_queue',
     'watermark': 'watermark_queue',
     'color_grade': 'color_grade_queue',
+    'text_overlay': 'text_overlay_queue',
     'video': 'video_queue',
     'project': 'project_queue',
     'ws': 'ws_queue'

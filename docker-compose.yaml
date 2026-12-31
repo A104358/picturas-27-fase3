@@ -148,6 +148,9 @@ services:
       # Custom colour LUTs (.cube), premium only
       LUT_MAX_SIZE_MB: 16
       LUT_MAX_PER_PROJECT: 10
+      # Text blocks per project, by profile (anonymous users cannot add text)
+      TEXT_FREE_MAX_BLOCKS: 20
+      TEXT_PREMIUM_MAX_BLOCKS: 500
     networks:
       - elk
     volumes:
@@ -396,6 +399,19 @@ services:
     build:
       context: ./Tools
       dockerfile: color_grade/Dockerfile
+    restart: on-failure
+    networks:
+      - elk
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - image_data:/app/images
+
+  text_overlay_tool:
+    build:
+      context: ./Tools
+      dockerfile: text_overlay/Dockerfile
     restart: on-failure
     networks:
       - elk

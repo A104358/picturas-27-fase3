@@ -32,7 +32,7 @@ Behind the gateway:
 - `Tools/<tool>/`: one Python microservice per effect, consuming `<tool>_queue` on the
   `picturas` direct exchange (RabbitMQ) and reading/writing the shared `image_data` volume.
   - Image tools (PIL): `binarization`, `border`, `brightness`, `contrast`, `cut`, `resize`,
-    `rotate`, `saturation`, `color_grade`; `watermark` runs from a pre-built public image.
+    `rotate`, `saturation`, `color_grade`, `text_overlay`; `watermark` runs from a pre-built public image.
   - AI tools: `bg_remove_ai`, `cut_ai`, `expand_ai` (uses `generative-mock/`), `obj_ai`,
     `people_ai`, `text_ai`, `upgrade_ai`.
   - `Tools/utils/`: shared RabbitMQ, image I/O and message helpers.
@@ -75,6 +75,12 @@ Behind the gateway:
   the project (`project.luts`, file in the `src` stage) and `projects/utils/colorGrade.js` turns the
   id into a path on the shared volume when a job is sent. Only premium users import LUTs.
   Rules are checked in both files: keep them in step.
+- `text_overlay` (titles, imported SRT/VTT captions) also shares its drawing code,
+  `Tools/utils/text_overlay.py`. One tool per project holds all the `blocks`; each has a `target`
+  (`all`, `videos` or a media id) that `projects/utils/textOverlay.js` resolves, so workers only get
+  the blocks of their file. Times count after the trims and speed changes placed before the text.
+  Limits per profile are checked in `projects` and mirrored in the frontend. The browser reads the
+  caption files (`frontend/lib/captions.ts`). Not to be confused with `subtitles` (speech to text).
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.
 
 ## Running and testing
@@ -99,6 +105,8 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 ```
 
 - Colour grade tests: `Tools/video/.venv/bin/python -m pytest -q Tools/color_grade/tests`.
+  Text: the same with `Tools/text_overlay/tests`; captions: `cd frontend && node
+  --experimental-strip-types --test tests/*.test.mjs`.
   End-to-end, against a running app: `node --test tests/e2e/*.test.mjs`.
 - Open `https://localhost:8080` (https, port 8080) and accept the self-signed certificate.
 - `users`, `subscriptions` and `apiGateway` bind-mount their source and reload with nodemon.

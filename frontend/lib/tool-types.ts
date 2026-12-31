@@ -99,6 +99,24 @@ export interface ColorGradeToolParams {
   lutId?: string; // only with the custom look
 }
 
+// A title or caption. Its times refer to the video after the trims and speed
+// changes that come before the text in the pipeline; images ignore them.
+export interface TextBlock {
+  text: string;
+  start: number; // seconds
+  end: number | null; // null = until the end
+  position: `${"top" | "middle" | "bottom"}-${"left" | "center" | "right"}`;
+  size: number; // percentage of the picture height
+  color: string; // #rrggbb
+  bold: boolean;
+  box: boolean; // dark box behind the text
+  target: string; // "all", "videos" or the id of one image or video
+}
+
+export interface TextOverlayParams {
+  blocks: TextBlock[];
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -113,6 +131,7 @@ export type ToolParams =
   | ExpandAiParams
   | ExtractFramesParams
   | ColorGradeToolParams
+  | TextOverlayParams
   | object;
 
 export type ToolNames =
@@ -138,4 +157,5 @@ export type ToolNames =
   | "subtitles"
   | "extract_frames"
   | "color_grade"
+  | "text_overlay"
   | "project";

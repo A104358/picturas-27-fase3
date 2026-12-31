@@ -60,6 +60,7 @@ const {
   probeVideoBuffer,
   validateVideo,
   imageTools,
+  workerParams,
   videoPipeline,
   unsupportedVideoTools,
   videoOps,
@@ -76,9 +77,9 @@ const {
   lutInUse,
   publicLuts,
   lutUri,
-  workerParams,
   ensureLutFiles,
 } = require("../utils/colorGrade");
+const { refuseText, requestedBlocks } = require("../utils/textOverlay");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
@@ -502,7 +503,7 @@ if (/preview/.test(msg_id) && isLast) {
       const tool = imgTools[next_pos];
 
       const tool_name = tool.procedure;
-      const params = workerParams(tool, project);
+      const params = workerParams(tool, project, img_id);
 
       const read_img = type == "text" ? prev_process_input_img : output_file_uri;
       const output_img = type == "text" ? prev_process_output_img : output_file_uri;
@@ -1152,7 +1153,7 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
             preview: true,
             progress: { user: runnerUserId, projectId: req.params.project, imgId: req.params.img },
           }
-        : workerParams(tool, project);
+        : workerParams(tool, project, req.params.img);
 
       const source_path = `/../images/users/${ownerId}/projects/${req.params.project}/src`;
       const result_path = `/../images/users/${ownerId}/projects/${req.params.project}/preview`;
@@ -1166,7 +1167,11 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       const img = project.imgs.filter((i) => i._id == req.params.img)[0];
 
       const orderedTools = [...project.tools].sort((a,b) => a.position - b.position);
-      const cacheKey = makePreviewCacheKey(img.og_sha256, orderedTools);
+      // With the text of this file only: a copy of the same file may have other blocks
+      const cacheKey = makePreviewCacheKey(img.og_sha256, orderedTools.map((t) =>
+        t.procedure === "text_overlay"
+          ? { procedure: t.procedure, params: workerParams(t, project, img._id) }
+          : t));
 
       console.log(
         `[T-03][PREVIEW] req user=${ownerId} project=${req.params.project} img=${req.params.img} key=${cacheKey.slice(0,8)} tools=${orderedTools.length}`
@@ -1545,8 +1550,25 @@ router.delete(
   }
 );
 
+// Text is limited by profile. Checked wherever a request brings tools or their parameters.
+async function requireTextAllowance(req, res, next) {
+  const count = requestedBlocks(req.body);
+  if (count === 0) return next();
+  try {
+    const { data } = await axios.get(users_ms + `${getCallerId(req)}/type`, { httpsAgent });
+    const reason = refuseText(data.type, count);
+    if (!reason) return next();
+    // Reordering or editing the blocks a project already has is not adding text
+    const project = await Project.getOne(req.params.user, req.params.project);
+    return count <= requestedBlocks(project.tools) ? next() : res.status(403).jsonp(reason);
+  } catch (error) {
+    console.error("Error checking the text allowance:", error.message);
+    return res.status(500).jsonp("Error checking the limits of your profile");
+  }
+}
+
 // Add new tool to a project
-router.post("/:user/:project/tool", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res, next) => {
+router.post("/:user/:project/tool", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, requireTextAllowance, (req, res, next) => {
   // Reject posts to tools that don't fullfil the requirements
   if (!req.body.procedure || !req.body.params) {
     res
@@ -1624,6 +1646,7 @@ router.post(
   requireEditPermission,
   enforcePresenceLimit,
   requireProjectVersion,
+  requireTextAllowance,
   (req, res) => {
     Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
@@ -1804,7 +1827,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             const tool = imageTools(project)[0];
             if (!tool) continue; // only video effects: images are left as they are
             tool_name = tool.procedure;
-            params = workerParams(tool, project);
+            params = workerParams(tool, project, img._id);
           }
 
           const process = {
@@ -2016,6 +2039,7 @@ router.put(
   requireEditPermission,
   enforcePresenceLimit,
   requireProjectVersion,
+  requireTextAllowance,
   (req, res) => {
     Project.getOne(req.params.user, req.params.project)
       .then(async (project) => {
